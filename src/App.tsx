@@ -25,7 +25,7 @@ function isMessage(value: unknown): value is Message {
     (candidate.role === "assistant" || candidate.role === "you") &&
     typeof candidate.text === "string" &&
     typeof candidate.createdAt === "number" &&
-    Number.isFinite(candidate.createdAt)
+    Number.isFinite(new Date(candidate.createdAt).getTime())
   );
 }
 
