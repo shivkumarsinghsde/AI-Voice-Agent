@@ -1,21 +1,67 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Message = {
   role: "assistant" | "you";
   text: string;
-  time: string;
+  createdAt: number;
 };
+
+const STORAGE_KEY = "echo.ai.messages.v1";
+const MAX_STORED_MESSAGES = 100;
 
 const initialMessages: Message[] = [
   {
     role: "assistant",
     text: "Hello! I'm Echo, your AI voice assistant. What can I help you with today?",
-    time: "Just now",
+    createdAt: Date.now(),
   },
 ];
 
+function isMessage(value: unknown): value is Message {
+  if (typeof value !== "object" || value === null) return false;
+
+  const candidate = value as Record<string, unknown>;
+  return (
+    (candidate.role === "assistant" || candidate.role === "you") &&
+    typeof candidate.text === "string" &&
+    typeof candidate.createdAt === "number" &&
+    Number.isFinite(new Date(candidate.createdAt).getTime())
+  );
+}
+
+function loadMessages(): Message[] {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (!saved) return initialMessages;
+
+    const parsed: unknown = JSON.parse(saved);
+    if (!Array.isArray(parsed)) return initialMessages;
+
+    const restored = parsed.filter(isMessage).slice(-MAX_STORED_MESSAGES);
+    return restored.length > 0 ? restored : initialMessages;
+  } catch {
+    // Storage may be unavailable or contain invalid JSON.
+    return initialMessages;
+  }
+}
+
+function formatMessageTime(timestamp: number): string {
+  return new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(timestamp);
+}
+
 function App() {
-  const [messages, setMessages] = useState<Message[]>(initialMessages);
+  const [messages, setMessages] = useState<Message[]>(loadMessages);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+    } catch {
+      // Keep the conversation usable when browser storage is disabled or full.
+    }
+  }, [messages]);
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
 
@@ -23,15 +69,18 @@ function App() {
     const text = input.trim();
     if (!text) return;
 
-    setMessages((current) => [
-      ...current,
-      { role: "you", text, time: "Just now" },
-      {
-        role: "assistant",
-        text: "Thanks for your message! Connect your voice-agent API to enable live AI responses.",
-        time: "Just now",
-      },
-    ]);
+    const createdAt = Date.now();
+    setMessages((current) =>
+      [
+        ...current,
+        { role: "you", text, createdAt },
+        {
+          role: "assistant",
+          text: "Thanks for your message! Connect your voice-agent API to enable live AI responses.",
+          createdAt,
+        },
+      ].slice(-MAX_STORED_MESSAGES),
+    );
     setInput("");
   };
 
@@ -108,9 +157,9 @@ function App() {
               <div className="panel-top"><div><p className="eyebrow">LIVE PREVIEW</p><h2>Conversation</h2></div><span className="conversation-count">{messages.length} messages</span></div>
               <div className="messages" aria-live="polite">
                 {messages.map((message, index) => (
-                  <div className={`message ${message.role === "you" ? "message-user" : ""}`} key={index}>
+                  <div className={`message ${message.role === "you" ? "message-user" : ""}`} key={`${message.createdAt}-${index}`}>
                     <div className="message-avatar">{message.role === "you" ? "Y" : "✳"}</div>
-                    <div className="message-body"><div className="message-meta"><strong>{message.role === "you" ? "You" : "Echo"}</strong><span>{message.time}</span></div><p>{message.text}</p></div>
+                    <div className="message-body"><div className="message-meta"><strong>{message.role === "you" ? "You" : "Echo"}</strong><span>{formatMessageTime(message.createdAt)}</span></div><p>{message.text}</p></div>
                   </div>
                 ))}
               </div>
@@ -119,7 +168,7 @@ function App() {
                 <input id="message" value={input} onChange={(event) => setInput(event.target.value)} placeholder="Write a message..." />
                 <button type="submit" aria-label="Send message" disabled={!input.trim()}>↑</button>
               </form>
-              <p className="composer-note">Text preview only · Connect an AI API for real responses</p>
+              <p className="composer-note">Text preview only · History is saved in this browser</p>
             </article>
           </section>
 
