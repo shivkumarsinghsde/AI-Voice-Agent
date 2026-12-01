@@ -72,3 +72,15 @@ h1{font-size:32px;font-weight:600}h2{font-size:18px;font-weight:600}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:850px){.sidebar{width:190px}.studio-grid{grid-template-columns:1fr}.panel{min-height:390px}.stats-grid{gap:9px}.stat-card{padding:14px}}
 @media(max-width:600px){.sidebar{display:none}.topbar{height:60px;padding:0 18px}.content-wrap{padding:30px 17px}.welcome-row{align-items:flex-start;gap:15px}.date-pill{font-size:8px;padding:8px;margin-top:4px}h1{font-size:27px}.stats-grid{grid-template-columns:1fr}.stat-card{min-height:100px}.studio-grid{gap:12px}.panel{padding:17px}.footer{gap:10px;flex-wrap:wrap}.topbar-right{font-size:0}.top-avatar{font-size:11px}}
+
+/* Keep keyboard focus visible, including on the composer input. */
+:focus-visible {
+  outline: 2px solid #b8a6ff;
+  outline-offset: 3px;
+}
+
+.message-form input:focus-visible {
+  outline: 2px solid #b8a6ff;
+  outline-offset: 3px;
+  border-radius: 3px;
+}
