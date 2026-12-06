@@ -178,7 +178,7 @@ function App() {
                 <div className="orb"><span>✳</span></div>
               </div>
               <button className={`mic-button ${isListening ? "recording" : ""}`} onClick={toggleListening} aria-pressed={isListening}>
-                <span>{isListening ? "■" : "●"}</span> {isListening ? "Stop demo" : "Start a demo"}
+                <span>{isListening ? "■" : "●"}</span> {isListening ? "Stop listening" : "Start voice input"}
               </button>
               <p className="mic-hint" role="status" aria-live="polite">{voiceStatus}</p>
             </article>
