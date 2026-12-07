@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type SpeechResultEvent = {
   results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }>;
@@ -37,6 +37,14 @@ function App() {
   const [isListening, setIsListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("Microphone is off");
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const recognitionFailedRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
 
   const sendMessage = () => {
     const text = input.trim();
@@ -75,6 +83,7 @@ function App() {
 
     try {
       const recognition = new Recognition();
+      recognitionFailedRef.current = false;
       recognition.lang = navigator.language || "en-US";
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
@@ -87,6 +96,7 @@ function App() {
         if (transcript) setInput((current) => [current, transcript].filter(Boolean).join(" "));
       };
       recognition.onerror = (event) => {
+        recognitionFailedRef.current = true;
         setVoiceStatus(event.error === "not-allowed"
           ? "Microphone permission was denied. Allow access in your browser settings."
           : "Speech recognition error: " + event.error);
@@ -94,7 +104,7 @@ function App() {
       };
       recognition.onend = () => {
         setIsListening(false);
-        setVoiceStatus("Microphone is off");
+        if (!recognitionFailedRef.current) setVoiceStatus("Microphone is off");
         recognitionRef.current = null;
       };
       recognitionRef.current = recognition;
