@@ -23,6 +23,28 @@ type Message = {
   time: string;
 };
 
+const STORAGE_KEY = "echo-ai-conversation-v1";
+
+function isMessage(value: unknown): value is Message {
+  if (!value || typeof value !== "object") return false;
+  const message = value as Partial<Message>;
+  return (message.role === "assistant" || message.role === "you")
+    && typeof message.text === "string"
+    && typeof message.time === "string";
+}
+
+function loadMessages(): Message[] {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (!saved) return initialMessages;
+    const parsed: unknown = JSON.parse(saved);
+    if (!Array.isArray(parsed) || !parsed.every(isMessage)) return initialMessages;
+    return parsed.slice(-100);
+  } catch {
+    return initialMessages;
+  }
+}
+
 const initialMessages: Message[] = [
   {
     role: "assistant",
@@ -32,12 +54,20 @@ const initialMessages: Message[] = [
 ];
 
 function App() {
-  const [messages, setMessages] = useState<Message[]>(initialMessages);
+  const [messages, setMessages] = useState<Message[]>(loadMessages);
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("Microphone is off");
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const recognitionFailedRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+    } catch {
+      // Storage can be disabled or full; the conversation remains usable in memory.
+    }
+  }, [messages]);
 
   useEffect(() => {
     return () => {
