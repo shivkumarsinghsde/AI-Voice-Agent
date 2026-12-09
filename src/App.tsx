@@ -76,6 +76,12 @@ function App() {
     };
   }, []);
 
+  const clearConversation = () => {
+    if (window.confirm("Clear this conversation from this browser?")) {
+      setMessages(initialMessages);
+    }
+  };
+
   const sendMessage = () => {
     const text = input.trim();
     if (!text) return;
@@ -224,7 +230,7 @@ function App() {
             </article>
 
             <article className="panel conversation-panel">
-              <div className="panel-top"><div><p className="eyebrow">LIVE PREVIEW</p><h2>Conversation</h2></div><span className="conversation-count">{messages.length} messages</span></div>
+              <div className="panel-top"><div><p className="eyebrow">LIVE PREVIEW</p><h2>Conversation</h2></div><div className="conversation-actions"><span className="conversation-count">{messages.length} messages</span><button className="speak-button" type="button" onClick={clearConversation} disabled={messages.length <= 1}>Clear</button></div></div>
               <div className="messages" aria-live="polite">
                 {messages.map((message, index) => (
                   <div className={`message ${message.role === "you" ? "message-user" : ""}`} key={index}>
