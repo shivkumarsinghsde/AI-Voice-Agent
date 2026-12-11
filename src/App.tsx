@@ -24,6 +24,7 @@ type Message = {
 };
 
 const STORAGE_KEY = "echo-ai-conversation-v1";
+const MAX_MESSAGES = 100;
 
 function isMessage(value: unknown): value is Message {
   if (!value || typeof value !== "object") return false;
@@ -39,7 +40,7 @@ function loadMessages(): Message[] {
     if (!saved) return initialMessages;
     const parsed: unknown = JSON.parse(saved);
     if (!Array.isArray(parsed) || !parsed.every(isMessage)) return initialMessages;
-    return parsed.slice(-100);
+    return parsed.slice(-MAX_MESSAGES);
   } catch {
     return initialMessages;
   }
@@ -94,7 +95,7 @@ function App() {
         text: "Thanks for your message! Connect your voice-agent API to enable live AI responses.",
         time: "Just now",
       },
-    ]);
+    ].slice(-MAX_MESSAGES));
     setInput("");
   };
 
