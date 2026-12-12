@@ -89,9 +89,9 @@ function App() {
 
     setMessages((current) => [
       ...current,
-      { role: "you", text, time: "Just now" },
+      { role: "you" as const, text, time: "Just now" },
       {
-        role: "assistant",
+        role: "assistant" as const,
         text: "Thanks for your message! Connect your voice-agent API to enable live AI responses.",
         time: "Just now",
       },
