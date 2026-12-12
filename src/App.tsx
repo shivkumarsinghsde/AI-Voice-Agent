@@ -1,10 +1,50 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+type SpeechResultEvent = {
+  results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }>;
+};
+
+type SpeechRecognitionLike = {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: SpeechResultEvent) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 
 type Message = {
   role: "assistant" | "you";
   text: string;
   time: string;
 };
+
+const STORAGE_KEY = "echo-ai-conversation-v1";
+const MAX_MESSAGES = 100;
+
+function isMessage(value: unknown): value is Message {
+  if (!value || typeof value !== "object") return false;
+  const message = value as Partial<Message>;
+  return (message.role === "assistant" || message.role === "you")
+    && typeof message.text === "string"
+    && typeof message.time === "string";
+}
+
+function loadMessages(): Message[] {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (!saved) return initialMessages;
+    const parsed: unknown = JSON.parse(saved);
+    if (!Array.isArray(parsed) || !parsed.every(isMessage)) return initialMessages;
+    return parsed.slice(-MAX_MESSAGES);
+  } catch {
+    return initialMessages;
+  }
+}
 
 const initialMessages: Message[] = [
   {
@@ -15,9 +55,33 @@ const initialMessages: Message[] = [
 ];
 
 function App() {
-  const [messages, setMessages] = useState<Message[]>(initialMessages);
+  const [messages, setMessages] = useState<Message[]>(loadMessages);
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState("Microphone is off");
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const recognitionFailedRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+    } catch {
+      // Storage can be disabled or full; the conversation remains usable in memory.
+    }
+  }, [messages]);
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
+
+  const clearConversation = () => {
+    if (window.confirm("Clear this conversation from this browser?")) {
+      setMessages(initialMessages);
+    }
+  };
 
   const sendMessage = () => {
     const text = input.trim();
@@ -25,18 +89,80 @@ function App() {
 
     setMessages((current) => [
       ...current,
-      { role: "you", text, time: "Just now" },
+      { role: "you" as const, text, time: "Just now" },
       {
-        role: "assistant",
+        role: "assistant" as const,
         text: "Thanks for your message! Connect your voice-agent API to enable live AI responses.",
         time: "Just now",
       },
-    ]);
+    ].slice(-MAX_MESSAGES));
     setInput("");
   };
 
   const toggleListening = () => {
-    setIsListening((current) => !current);
+    if (recognitionRef.current && isListening) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+      setVoiceStatus("Microphone is off");
+      return;
+    }
+
+    const speechWindow = window as Window & {
+      SpeechRecognition?: SpeechRecognitionConstructor;
+      webkitSpeechRecognition?: SpeechRecognitionConstructor;
+    };
+    const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+
+    if (!Recognition) {
+      setVoiceStatus("Speech recognition is not supported in this browser. You can still type below.");
+      return;
+    }
+
+    try {
+      const recognition = new Recognition();
+      recognitionFailedRef.current = false;
+      recognition.lang = navigator.language || "en-US";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onresult = (event) => {
+        const transcript = Array.from(event.results)
+          .filter((result) => result.isFinal)
+          .map((result) => result[0].transcript)
+          .join(" ")
+          .trim();
+        if (transcript) setInput((current) => [current, transcript].filter(Boolean).join(" "));
+      };
+      recognition.onerror = (event) => {
+        recognitionFailedRef.current = true;
+        setVoiceStatus(event.error === "not-allowed"
+          ? "Microphone permission was denied. Allow access in your browser settings."
+          : "Speech recognition error: " + event.error);
+        setIsListening(false);
+      };
+      recognition.onend = () => {
+        setIsListening(false);
+        if (!recognitionFailedRef.current) setVoiceStatus("Microphone is off");
+        recognitionRef.current = null;
+      };
+      recognitionRef.current = recognition;
+      recognition.start();
+      setIsListening(true);
+      setVoiceStatus("Listening… speak clearly, then stop the microphone.");
+    } catch {
+      setVoiceStatus("Could not start the microphone. Check browser permissions and try again.");
+      setIsListening(false);
+    }
+  };
+
+  const speakMessage = (text: string) => {
+    if (!("speechSynthesis" in window)) {
+      setVoiceStatus("Speech playback is not supported in this browser.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = navigator.language || "en-US";
+    window.speechSynthesis.speak(utterance);
   };
 
   return (
@@ -92,25 +218,31 @@ function App() {
           <section className="studio-grid">
             <article className="panel voice-panel">
               <div className="panel-top"><div><p className="eyebrow">VOICE PLAYGROUND</p><h2>Talk to Echo</h2></div><span className="live-tag"><i /> DEMO MODE</span></div>
-              <p className="panel-description">Try the interface below. Live speech and AI replies can be enabled by connecting your backend.</p>
+              <p className="panel-description">Speak to fill the message composer, or use text-to-speech to hear Echo's replies. AI responses still require a backend connection.</p>
 
               <div className={`orb-wrap ${isListening ? "listening" : ""}`}>
                 <div className="orb-ring ring-one" /><div className="orb-ring ring-two" />
                 <div className="orb"><span>✳</span></div>
               </div>
               <button className={`mic-button ${isListening ? "recording" : ""}`} onClick={toggleListening} aria-pressed={isListening}>
-                <span>{isListening ? "■" : "●"}</span> {isListening ? "Stop demo" : "Start a demo"}
+                <span>{isListening ? "■" : "●"}</span> {isListening ? "Stop listening" : "Start voice input"}
               </button>
-              <p className="mic-hint">{isListening ? "Demo mode is active — no audio is being recorded." : "Press to preview the listening state"}</p>
+              <p className="mic-hint" role="status" aria-live="polite">{voiceStatus}</p>
             </article>
 
             <article className="panel conversation-panel">
-              <div className="panel-top"><div><p className="eyebrow">LIVE PREVIEW</p><h2>Conversation</h2></div><span className="conversation-count">{messages.length} messages</span></div>
+              <div className="panel-top"><div><p className="eyebrow">LIVE PREVIEW</p><h2>Conversation</h2></div><div className="conversation-actions"><span className="conversation-count">{messages.length} messages</span><button className="speak-button" type="button" onClick={clearConversation} disabled={messages.length <= 1}>Clear</button></div></div>
               <div className="messages" aria-live="polite">
                 {messages.map((message, index) => (
                   <div className={`message ${message.role === "you" ? "message-user" : ""}`} key={index}>
                     <div className="message-avatar">{message.role === "you" ? "Y" : "✳"}</div>
-                    <div className="message-body"><div className="message-meta"><strong>{message.role === "you" ? "You" : "Echo"}</strong><span>{message.time}</span></div><p>{message.text}</p></div>
+                    <div className="message-body">
+                      <div className="message-meta"><strong>{message.role === "you" ? "You" : "Echo"}</strong><span>{message.time}</span></div>
+                      <p>{message.text}</p>
+                      {message.role === "assistant" && (
+                        <button className="speak-button" type="button" onClick={() => speakMessage(message.text)} aria-label="Read Echo message aloud">▶ Listen</button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
