@@ -1,0 +1,66 @@
+export type Message = {
+  role: "assistant" | "you";
+  text: string;
+  time: string;
+};
+
+export const STORAGE_KEY = "echo-ai-conversation-v1";
+export const MAX_MESSAGES = 100;
+
+export const initialMessages: Message[] = [
+  {
+    role: "assistant",
+    text: "Hello! I'm Echo, your AI voice assistant. What can I help you with today?",
+    time: "Just now",
+  },
+];
+
+type ConversationStorage = Pick<Storage, "getItem" | "setItem">;
+
+function getBrowserStorage(): ConversationStorage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function isMessage(value: unknown): value is Message {
+  if (!value || typeof value !== "object") return false;
+
+  const message = value as Partial<Message>;
+  return (message.role === "assistant" || message.role === "you")
+    && typeof message.text === "string"
+    && typeof message.time === "string";
+}
+
+export function loadMessages(
+  storage: ConversationStorage | null = getBrowserStorage(),
+): Message[] {
+  if (!storage) return initialMessages;
+
+  try {
+    const saved = storage.getItem(STORAGE_KEY);
+    if (!saved) return initialMessages;
+
+    const parsed: unknown = JSON.parse(saved);
+    if (!Array.isArray(parsed) || !parsed.every(isMessage)) return initialMessages;
+
+    return parsed.slice(-MAX_MESSAGES);
+  } catch {
+    return initialMessages;
+  }
+}
+
+export function saveMessages(
+  messages: Message[],
+  storage: ConversationStorage | null = getBrowserStorage(),
+): void {
+  if (!storage) return;
+
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-MAX_MESSAGES)));
+  } catch {
+    // Storage can be disabled or full; the in-memory conversation remains usable.
+  }
+}
