@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { initialMessages, loadMessages, MAX_MESSAGES, saveMessages, type Message } from "./lib/conversation-storage";
 
 type SpeechResultEvent = {
   results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }>;
@@ -17,43 +18,6 @@ type SpeechRecognitionLike = {
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 
-type Message = {
-  role: "assistant" | "you";
-  text: string;
-  time: string;
-};
-
-const STORAGE_KEY = "echo-ai-conversation-v1";
-const MAX_MESSAGES = 100;
-
-function isMessage(value: unknown): value is Message {
-  if (!value || typeof value !== "object") return false;
-  const message = value as Partial<Message>;
-  return (message.role === "assistant" || message.role === "you")
-    && typeof message.text === "string"
-    && typeof message.time === "string";
-}
-
-function loadMessages(): Message[] {
-  try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (!saved) return initialMessages;
-    const parsed: unknown = JSON.parse(saved);
-    if (!Array.isArray(parsed) || !parsed.every(isMessage)) return initialMessages;
-    return parsed.slice(-MAX_MESSAGES);
-  } catch {
-    return initialMessages;
-  }
-}
-
-const initialMessages: Message[] = [
-  {
-    role: "assistant",
-    text: "Hello! I'm Echo, your AI voice assistant. What can I help you with today?",
-    time: "Just now",
-  },
-];
-
 function App() {
   const [messages, setMessages] = useState<Message[]>(loadMessages);
   const [input, setInput] = useState("");
@@ -63,11 +27,7 @@ function App() {
   const recognitionFailedRef = useRef(false);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
-    } catch {
-      // Storage can be disabled or full; the conversation remains usable in memory.
-    }
+    saveMessages(messages);
   }, [messages]);
 
   useEffect(() => {
