@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { initialMessages, loadMessages, MAX_MESSAGES, saveMessages, type Message } from "./lib/conversation-storage";
 
 type SpeechResultEvent = {
   results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }>;
@@ -16,8 +17,6 @@ type SpeechRecognitionLike = {
 };
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
-
-import { initialMessages, loadMessages, saveMessages, type Message } from "./lib/conversation-storage";
 
 function App() {
   const [messages, setMessages] = useState<Message[]>(loadMessages);
