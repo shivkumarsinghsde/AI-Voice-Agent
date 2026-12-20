@@ -47,7 +47,7 @@ describe("conversation storage", () => {
 
     expect(restored).toHaveLength(MAX_MESSAGES);
     expect(restored[0].text).toBe("Message 5");
-    expect(restored.at(-1)?.text).toBe("Message 104");
+    expect(restored[restored.length - 1].text).toBe("Message 104");
   });
 
   it("persists only the newest 100 messages", () => {
@@ -58,7 +58,7 @@ describe("conversation storage", () => {
     expect(storage.read()).not.toBeNull();
     expect(persisted).toHaveLength(MAX_MESSAGES);
     expect(persisted[0].text).toBe("Message 2");
-    expect(persisted.at(-1)?.text).toBe("Message 101");
+    expect(persisted[persisted.length - 1].text).toBe("Message 101");
     expect(STORAGE_KEY).toBe("echo-ai-conversation-v1");
   });
 
