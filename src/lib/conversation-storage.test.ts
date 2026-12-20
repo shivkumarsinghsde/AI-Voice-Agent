@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import {
+  initialMessages,
+  isMessage,
+  loadMessages,
+  MAX_MESSAGES,
+  saveMessages,
+  STORAGE_KEY,
+  type Message,
+} from "./conversation-storage";
+
+function createStorage(initialValue: string | null = null) {
+  let value = initialValue;
+  return {
+    getItem: (_key: string) => value,
+    setItem: (_key: string, nextValue: string) => { value = nextValue; },
+    read: () => value,
+  };
+}
+
+function message(index: number): Message {
+  return { role: "you", text: `Message ${index}`, time: "Just now" };
+}
+
+describe("conversation storage", () => {
+  it("accepts only messages with supported roles and string fields", () => {
+    expect(isMessage(message(1))).toBe(true);
+    expect(isMessage({ role: "system", text: "hidden", time: "now" })).toBe(false);
+    expect(isMessage({ role: "you", text: 42, time: "now" })).toBe(false);
+    expect(isMessage(null)).toBe(false);
+  });
+
+  it("returns the initial conversation when storage is empty or unavailable", () => {
+    expect(loadMessages(createStorage())).toEqual(initialMessages);
+    expect(loadMessages(null)).toEqual(initialMessages);
+  });
+
+  it("recovers from malformed JSON and invalid message collections", () => {
+    expect(loadMessages(createStorage("{not-json"))).toEqual(initialMessages);
+    expect(loadMessages(createStorage(JSON.stringify([message(1), { nope: true }]))))
+      .toEqual(initialMessages);
+  });
+
+  it("restores only the newest 100 valid messages", () => {
+    const saved = Array.from({ length: MAX_MESSAGES + 5 }, (_, index) => message(index));
+    const restored = loadMessages(createStorage(JSON.stringify(saved)));
+
+    expect(restored).toHaveLength(MAX_MESSAGES);
+    expect(restored[0].text).toBe("Message 5");
+    expect(restored.at(-1)?.text).toBe("Message 104");
+  });
+
+  it("persists only the newest 100 messages", () => {
+    const storage = createStorage();
+    saveMessages(Array.from({ length: MAX_MESSAGES + 2 }, (_, index) => message(index)), storage);
+
+    const persisted = JSON.parse(storage.read() ?? "[]") as Message[];
+    expect(storage.read()).not.toBeNull();
+    expect(persisted).toHaveLength(MAX_MESSAGES);
+    expect(persisted[0].text).toBe("Message 2");
+    expect(persisted.at(-1)?.text).toBe("Message 101");
+    expect(STORAGE_KEY).toBe("echo-ai-conversation-v1");
+  });
+
+  it("keeps storage read and write failures non-fatal", () => {
+    const failingStorage = {
+      getItem: () => { throw new Error("read blocked"); },
+      setItem: () => { throw new Error("quota exceeded"); },
+    };
+
+    expect(loadMessages(failingStorage)).toEqual(initialMessages);
+    expect(() => saveMessages([message(1)], failingStorage)).not.toThrow();
+  });
+});
