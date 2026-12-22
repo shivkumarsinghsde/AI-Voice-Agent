@@ -35,6 +35,22 @@ describe("conversation storage", () => {
     expect(loadMessages(null)).toEqual(initialMessages);
   });
 
+  it("returns independent fallback arrays so callers cannot mutate future loads", () => {
+    const first = loadMessages(null);
+    first[0].text = "Mutated by a caller";
+
+    expect(loadMessages(null)).toEqual(initialMessages);
+    expect(loadMessages(createStorage("{invalid"))).toEqual(initialMessages);
+  });
+
+  it("does not expose the exported initial message objects through fallback loads", () => {
+    const first = loadMessages(createStorage());
+    first[0].text = "Changed";
+
+    expect(initialMessages[0].text).toContain("Hello! I'm Echo");
+    expect(loadMessages(createStorage())[0].text).toContain("Hello! I'm Echo");
+  });
+
   it("recovers from malformed JSON and invalid message collections", () => {
     expect(loadMessages(createStorage("{not-json"))).toEqual(initialMessages);
     expect(loadMessages(createStorage(JSON.stringify([message(1), { nope: true }]))))
