@@ -17,6 +17,10 @@ export const initialMessages: Message[] = [
 
 type ConversationStorage = Pick<Storage, "getItem" | "setItem">;
 
+function createInitialMessages(): Message[] {
+  return initialMessages.map((message) => ({ ...message }));
+}
+
 function getBrowserStorage(): ConversationStorage | null {
   try {
     return typeof window === "undefined" ? null : window.localStorage;
@@ -37,18 +41,18 @@ export function isMessage(value: unknown): value is Message {
 export function loadMessages(
   storage: ConversationStorage | null = getBrowserStorage(),
 ): Message[] {
-  if (!storage) return initialMessages;
+  if (!storage) return createInitialMessages();
 
   try {
     const saved = storage.getItem(STORAGE_KEY);
-    if (!saved) return initialMessages;
+    if (!saved) return createInitialMessages();
 
     const parsed: unknown = JSON.parse(saved);
-    if (!Array.isArray(parsed) || !parsed.every(isMessage)) return initialMessages;
+    if (!Array.isArray(parsed) || !parsed.every(isMessage)) return createInitialMessages();
 
     return parsed.slice(-MAX_MESSAGES);
   } catch {
-    return initialMessages;
+    return createInitialMessages();
   }
 }
 
