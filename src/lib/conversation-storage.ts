@@ -6,6 +6,8 @@ export type Message = {
 
 export const STORAGE_KEY = "echo-ai-conversation-v1";
 export const MAX_MESSAGES = 100;
+export const MAX_MESSAGE_LENGTH = 10_000;
+const MAX_TIMESTAMP_LENGTH = 100;
 
 export const initialMessages: Message[] = [
   {
@@ -35,7 +37,11 @@ export function isMessage(value: unknown): value is Message {
   const message = value as Partial<Message>;
   return (message.role === "assistant" || message.role === "you")
     && typeof message.text === "string"
-    && typeof message.time === "string";
+    && message.text.length > 0
+    && message.text.length <= MAX_MESSAGE_LENGTH
+    && typeof message.time === "string"
+    && message.time.length > 0
+    && message.time.length <= MAX_TIMESTAMP_LENGTH;
 }
 
 export function loadMessages(
