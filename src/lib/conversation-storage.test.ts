@@ -3,6 +3,7 @@ import {
   initialMessages,
   isMessage,
   loadMessages,
+  MAX_MESSAGE_LENGTH,
   MAX_MESSAGES,
   saveMessages,
   STORAGE_KEY,
@@ -23,11 +24,18 @@ function message(index: number): Message {
 }
 
 describe("conversation storage", () => {
-  it("accepts only messages with supported roles and string fields", () => {
+  it("accepts only messages with supported roles and bounded non-empty fields", () => {
     expect(isMessage(message(1))).toBe(true);
     expect(isMessage({ role: "system", text: "hidden", time: "now" })).toBe(false);
     expect(isMessage({ role: "you", text: 42, time: "now" })).toBe(false);
+    expect(isMessage({ role: "you", text: "", time: "now" })).toBe(false);
+    expect(isMessage({ role: "you", text: "hello", time: "" })).toBe(false);
     expect(isMessage(null)).toBe(false);
+  });
+
+  it("rejects messages that exceed the persisted text limit", () => {
+    expect(isMessage(message(1))).toBe(true);
+    expect(isMessage({ ...message(2), text: "x".repeat(MAX_MESSAGE_LENGTH + 1) })).toBe(false);
   });
 
   it("returns the initial conversation when storage is empty or unavailable", () => {
