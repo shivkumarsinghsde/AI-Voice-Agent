@@ -86,6 +86,23 @@ describe("conversation storage", () => {
     expect(STORAGE_KEY).toBe("echo-ai-conversation-v1");
   });
 
+  it("filters invalid and oversized records before writing storage", () => {
+    const storage = createStorage();
+    const unsafeMessages = [
+      message(1),
+      { role: "system", text: "not a supported role", time: "now" },
+      { role: "you", text: "x".repeat(MAX_MESSAGE_LENGTH + 1), time: "now" },
+      { role: "assistant", text: "Valid assistant reply", time: "now" },
+    ] as Message[];
+
+    saveMessages(unsafeMessages, storage);
+
+    expect(JSON.parse(storage.read() ?? "[]")).toEqual([
+      message(1),
+      { role: "assistant", text: "Valid assistant reply", time: "now" },
+    ]);
+  });
+
   it("keeps storage read and write failures non-fatal", () => {
     const failingStorage = {
       getItem: () => { throw new Error("read blocked"); },
