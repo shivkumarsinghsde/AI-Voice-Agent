@@ -69,7 +69,8 @@ export function saveMessages(
   if (!storage) return;
 
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-MAX_MESSAGES)));
+    const validMessages = messages.filter(isMessage).slice(-MAX_MESSAGES);
+    storage.setItem(STORAGE_KEY, JSON.stringify(validMessages));
   } catch {
     // Storage can be disabled or full; the in-memory conversation remains usable.
   }
