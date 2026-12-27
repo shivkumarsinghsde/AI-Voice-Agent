@@ -54,9 +54,11 @@ export function loadMessages(
     if (!saved) return createInitialMessages();
 
     const parsed: unknown = JSON.parse(saved);
-    if (!Array.isArray(parsed) || !parsed.every(isMessage)) return createInitialMessages();
+    if (!Array.isArray(parsed)) return createInitialMessages();
 
-    return parsed.slice(-MAX_MESSAGES);
+    // Preserve usable history when only some persisted records are malformed.
+    const validMessages = parsed.filter(isMessage).slice(-MAX_MESSAGES);
+    return validMessages.length > 0 ? validMessages : createInitialMessages();
   } catch {
     return createInitialMessages();
   }
