@@ -59,10 +59,26 @@ describe("conversation storage", () => {
     expect(loadMessages(createStorage())[0].text).toContain("Hello! I'm Echo");
   });
 
-  it("recovers from malformed JSON and invalid message collections", () => {
-    expect(loadMessages(createStorage("{not-json"))).toEqual(initialMessages);
-    expect(loadMessages(createStorage(JSON.stringify([message(1), { nope: true }]))))
+  it("recovers valid records from a partially corrupted conversation", () => {
+    const saved = [message(1), { nope: true }, message(2), {
+      role: "you",
+      text: "x".repeat(MAX_MESSAGE_LENGTH + 1),
+      time: "now",
+    }];
+
+    expect(loadMessages(createStorage(JSON.stringify(saved)))).toEqual([
+      message(1),
+      message(2),
+    ]);
+  });
+
+  it("falls back when a stored collection contains no valid messages", () => {
+    expect(loadMessages(createStorage(JSON.stringify([{ nope: true }]))))
       .toEqual(initialMessages);
+  });
+
+  it("recovers from malformed JSON", () => {
+    expect(loadMessages(createStorage("{not-json"))).toEqual(initialMessages);
   });
 
   it("restores only the newest 100 valid messages", () => {
