@@ -37,10 +37,10 @@ export function isMessage(value: unknown): value is Message {
   const message = value as Partial<Message>;
   return (message.role === "assistant" || message.role === "you")
     && typeof message.text === "string"
-    && message.text.length > 0
+    && message.text.trim().length > 0
     && message.text.length <= MAX_MESSAGE_LENGTH
     && typeof message.time === "string"
-    && message.time.length > 0
+    && message.time.trim().length > 0
     && message.time.length <= MAX_TIMESTAMP_LENGTH;
 }
 
