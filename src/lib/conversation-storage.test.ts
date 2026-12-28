@@ -29,7 +29,9 @@ describe("conversation storage", () => {
     expect(isMessage({ role: "system", text: "hidden", time: "now" })).toBe(false);
     expect(isMessage({ role: "you", text: 42, time: "now" })).toBe(false);
     expect(isMessage({ role: "you", text: "", time: "now" })).toBe(false);
+    expect(isMessage({ role: "you", text: "   ", time: "now" })).toBe(false);
     expect(isMessage({ role: "you", text: "hello", time: "" })).toBe(false);
+    expect(isMessage({ role: "you", text: "hello", time: "   " })).toBe(false);
     expect(isMessage(null)).toBe(false);
   });
 
