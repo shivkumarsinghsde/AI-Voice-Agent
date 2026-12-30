@@ -7,7 +7,7 @@ export type Message = {
 export const STORAGE_KEY = "echo-ai-conversation-v1";
 export const MAX_MESSAGES = 100;
 export const MAX_MESSAGE_LENGTH = 10_000;
-const MAX_TIMESTAMP_LENGTH = 100;
+export const MAX_TIMESTAMP_LENGTH = 100;
 
 export const initialMessages: Message[] = [
   {
