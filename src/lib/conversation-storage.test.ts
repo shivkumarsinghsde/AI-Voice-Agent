@@ -5,6 +5,7 @@ import {
   loadMessages,
   MAX_MESSAGE_LENGTH,
   MAX_MESSAGES,
+  MAX_TIMESTAMP_LENGTH,
   saveMessages,
   STORAGE_KEY,
   type Message,
@@ -33,6 +34,11 @@ describe("conversation storage", () => {
     expect(isMessage({ role: "you", text: "hello", time: "" })).toBe(false);
     expect(isMessage({ role: "you", text: "hello", time: "   " })).toBe(false);
     expect(isMessage(null)).toBe(false);
+  });
+
+  it("enforces the timestamp length boundary", () => {
+    expect(isMessage({ ...message(1), time: "t".repeat(MAX_TIMESTAMP_LENGTH) })).toBe(true);
+    expect(isMessage({ ...message(2), time: "t".repeat(MAX_TIMESTAMP_LENGTH + 1) })).toBe(false);
   });
 
   it("rejects messages that exceed the persisted text limit", () => {
