@@ -115,14 +115,24 @@ function App() {
   };
 
   const speakMessage = (text: string) => {
-    if (!("speechSynthesis" in window)) {
-      setVoiceStatus("Speech playback is not supported in this browser.");
+    if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+      setVoiceStatus("Speech playback is not supported in this browser. The message remains available as text.");
       return;
     }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = navigator.language || "en-US";
-    window.speechSynthesis.speak(utterance);
+
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = navigator.language || "en-US";
+      utterance.onstart = () => setVoiceStatus("Playing assistant response…");
+      utterance.onend = () => setVoiceStatus("Speech playback finished.");
+      utterance.onerror = () => setVoiceStatus(
+        "Speech playback failed. Your conversation is still available as text.",
+      );
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      setVoiceStatus("Could not start speech playback. Your conversation is still available as text.");
+    }
   };
 
   return (
